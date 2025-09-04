@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # ASP.NET Core API service
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=readcircle;Username=postgres;Password=${DB_PASSWORD:-postgres123}
+      - Redis__ConnectionString=redis:6379
+      - JwtSettings__SecretKey=${JWT_SECRET:-your-secure-jwt-secret}
+    volumes:
+      - api_logs:/app/logs
+    networks:
+      - readcircle-network
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres123}
+      - POSTGRES_DB=readcircle
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - readcircle-network
+
+  # Redis cache
+  redis:
+    image: redis:7.0-alpine
+    restart: always
+    volumes:
+      - redis_data:/data
+    networks:
+      - readcircle-network
+
+networks:
+  readcircle-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_logs:

@@ -1,0 +1,67 @@
+# Docker Compose allows us to run multiple containers together
+# This is for local testing before we deploy to AWS
+version: '3.8'
+
+services:
+  readcircle-api:
+    build:
+      context: .
+      dockerfile: src/ReadCircle.Api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=readcircle;Username=postgres;Password=postgres123;Include Error Detail=true
+      - Redis__ConnectionString=redis:6379
+      - JwtSettings__SecretKey=your-production-secret-key-256-bits-long-change-this-for-local-testing-only
+      - OpenAI__ApiKey=your-openai-api-key-here
+      - OpenAI__Model=gpt-4-turbo-preview
+      - OpenAI__MaxTokens=1000
+      - OpenAI__Temperature=0.7
+      - OpenAI__MonthlyBudget=50.0
+      - OpenAI__MaxRequestsPerUser=10
+      - OpenAI__RequestCooldown=00:05:00
+      - OpenAI__EnableCostTracking=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - readcircle-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=readcircle
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - readcircle-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - readcircle-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  readcircle-network:
+    driver: bridge
